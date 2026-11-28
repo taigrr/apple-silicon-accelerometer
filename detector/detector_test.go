@@ -378,3 +378,43 @@ func TestDetectHeartbeatClearsStaleEstimate(t *testing.T) {
 		t.Fatalf("stale estimate after signal loss: valid=%v BPM=%v confidence=%v", d.HRValid, d.HRBPM, d.HRConf)
 	}
 }
+
+func TestDetectPeriodicityClearsStaleEstimate(t *testing.T) {
+	for _, scenario := range []string{"insufficient data", "constant signal", "uncorrelated signal"} {
+		t.Run(scenario, func(t *testing.T) {
+			detector := New()
+			for sample := range SampleRate * 5 {
+				detector.Waveform.Push(math.Sin(2 * math.Pi * 2 * float64(sample) / SampleRate))
+			}
+			detector.DetectPeriodicity()
+			if !detector.PeriodValid || detector.PeriodFreq == 0 {
+				t.Fatal("expected an initial periodic estimate")
+			}
+
+			detector.Waveform = NewRingFloat(SampleRate * 5)
+			switch scenario {
+			case "constant signal":
+				for range SampleRate * 5 {
+					detector.Waveform.Push(1)
+				}
+			case "uncorrelated signal":
+				// A single impulse has no positive correlation at nonzero lags.
+				for sample := range SampleRate * 5 {
+					value := 0.0
+					if sample == SampleRate*2 {
+						value = 1
+					}
+					detector.Waveform.Push(value)
+				}
+			}
+			detector.DetectPeriodicity()
+			if detector.PeriodValid || detector.Period != 0 || detector.PeriodFreq != 0 || detector.PeriodCV != 0 || detector.PeriodSTD != 0 {
+				t.Fatalf("stale periodicity: valid=%v period=%g frequency=%g CV=%g STD=%g",
+					detector.PeriodValid, detector.Period, detector.PeriodFreq, detector.PeriodCV, detector.PeriodSTD)
+			}
+			if scenario == "uncorrelated signal" && len(detector.ACorrRing) == 0 {
+				t.Fatal("expected current autocorrelation diagnostics to remain available")
+			}
+		})
+	}
+}

@@ -345,6 +345,13 @@ func (d *Detector) GetOrientation() Orientation {
 
 // DetectPeriodicity computes autocorrelation to find periodic vibration patterns.
 func (d *Detector) DetectPeriodicity() {
+	// Invalid windows must not retain estimates from an earlier signal.
+	d.PeriodValid = false
+	d.Period = 0
+	d.PeriodFreq = 0
+	d.PeriodCV = 0
+	d.PeriodSTD = 0
+
 	wav := d.Waveform.Slice()
 	if len(wav) < d.FS*2 {
 		d.PeriodValid = false
