@@ -182,6 +182,7 @@ func (d *Detector) Process(ax, ay, az, tNow float64) float64 {
 		d.hpPrevRaw = [3]float64{ax, ay, az}
 		d.hpReady = true
 		d.Waveform.Push(0)
+		d.WaveformXYZ.Push3(0, 0, 0)
 		return 0
 	}
 
